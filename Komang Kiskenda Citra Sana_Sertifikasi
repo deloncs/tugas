@@ -1,0 +1,201 @@
+"""
+====================================================
+ Program Basis Data Angka
+ Unit Kompetensi: J.620100.016.01 - .017.02 - .019.02
+                  J.620100.021.02 - .025.02
+====================================================
+"""
+import sqlite3
+# ─────────────────────────────────────────────────
+# HELPER: cetak tabel dengan border ASCII
+# ─────────────────────────────────────────────────
+def print_table(rows: list[tuple], headers: list[str]) -> None:
+    """Cetak data dalam format tabel ASCII berdasarkan lebar kolom."""
+    # Hitung lebar tiap kolom (header vs isi)
+    col_widths = [len(h) for h in headers]
+    for row in rows:
+        for i, cell in enumerate(row):
+            col_widths[i] = max(col_widths[i], len(str(cell)))
+    # Baris pemisah
+    separator = "+" + "+".join("-" * (w + 2) for w in col_widths) + "+"
+    # Header
+    print(separator)
+    header_row = "|" + "|".join(
+        f" {h:<{col_widths[i]}} " for i, h in enumerate(headers)
+    ) + "|"
+    print(header_row)
+    print(separator)
+    # Baris data
+    for row in rows:
+        data_row = "|" + "|".join(
+            f" {str(cell):<{col_widths[i]}} " for i, cell in enumerate(row)
+        ) + "|"
+        print(data_row)
+        print(separator)
+# ─────────────────────────────────────────────────
+# SETUP DATABASE & TABEL
+
+ # ─────────────────────────────────────────────────
+def setup_database(conn: sqlite3.Connection) -> None:
+    """Buat tabel dan isi data awal jika belum ada."""
+    cursor = conn.cursor()
+    cursor.execute("DROP TABLE IF EXISTS angka_tabel")
+    cursor.execute("""
+        CREATE TABLE angka_tabel (
+            id    INTEGER PRIMARY KEY,
+            angka TEXT NOT NULL
+        )
+""")
+    data_awal = [
+        (1, "dua"),
+        (2, "empat"),
+        (3, "delapan"),
+        (4, "lima"),
+        (5, "tujuh"),
+        (6, "satu"),
+        (7, "tiga"),
+        (8, "enam"),
+        (9, "sepuluh"),
+        (10, "sembilan"),
+]
+    cursor.executemany("INSERT INTO angka_tabel (id, angka) VALUES (?, ?)", data_awal)
+    conn.commit()
+# ─────────────────────────────────────────────────
+# SOAL 1 – Tampilkan data dari tabel
+# ─────────────────────────────────────────────────
+def soal_1(conn: sqlite3.Connection) -> None:
+    print("\n" + "=" * 50)
+    print("  SOAL 1 – Menampilkan Data dari Tabel Basis Data")
+    print("=" * 50)
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, angka FROM angka_tabel ORDER BY id")
+    rows = cursor.fetchall()
+    print_table(rows, ["id", "angka"])
+# ─────────────────────────────────────────────────
+
+ # SOAL 2 – Update kolom angka: teks → simbol angka
+# ─────────────────────────────────────────────────
+def soal_2(conn: sqlite3.Connection) -> None:
+    print("\n" + "=" * 50)
+    print("  SOAL 2 – Update Kolom Angka (Teks → Simbol)")
+    print("=" * 50)
+    # Kamus konversi teks Bahasa Indonesia → angka
+    konversi = {
+        "satu":    1,
+        "dua":     2,
+        "tiga":    3,
+        "empat":   4,
+        "lima":    5,
+        "enam":    6,
+        "tujuh":   7,
+        "delapan": 8,
+        "sembilan":9,
+        "sepuluh": 10,
+    }
+    cursor = conn.cursor()
+    # Ambil semua baris saat ini
+    cursor.execute("SELECT id, angka FROM angka_tabel")
+    rows = cursor.fetchall()
+    # Update setiap baris
+    for row_id, teks in rows:
+        nilai_baru = konversi.get(teks.lower())
+        if nilai_baru is not None:
+            cursor.execute(
+                "UPDATE angka_tabel SET angka = ? WHERE id = ?",
+                (nilai_baru, row_id)
+) else:
+            print(f"  [PERINGATAN] Nilai '{teks}' tidak dikenali, dilewati.")
+    conn.commit()
+    # Tampilkan hasil setelah update
+    cursor.execute("SELECT id, angka FROM angka_tabel ORDER BY id")
+    rows_updated = cursor.fetchall()
+    print("\n  Tabel setelah update:")
+    print_table(rows_updated, ["id", "angka"])
+
+ # ─────────────────────────────────────────────────
+# SOAL 3 – Sorting + Ganjil / Genap
+# ─────────────────────────────────────────────────
+def soal_3(conn: sqlite3.Connection) -> None:
+    print("\n" + "=" * 50)
+    print("  SOAL 3 – Sorting & Penentuan Ganjil/Genap")
+    print("=" * 50)
+    cursor = conn.cursor()
+    # Sorting ASC berdasarkan nilai angka (cast ke integer)
+    cursor.execute("""
+        SELECT id, CAST(angka AS INTEGER) AS nilai
+        FROM angka_tabel
+        ORDER BY CAST(angka AS INTEGER) ASC
+    """)
+    rows = cursor.fetchall()
+    # Tambahkan kolom keterangan ganjil/genap
+    hasil = []
+    for row_id, nilai in rows:
+        keterangan = "Genap" if nilai % 2 == 0 else "Ganjil"
+        hasil.append((row_id, nilai, keterangan))
+    print("\n  Tabel setelah di-sort (ASC) dengan keterangan Ganjil/Genap:")
+    print_table(hasil, ["id", "angka", "keterangan"])
+# ─────────────────────────────────────────────────
+# SOAL 4 – Hapus bilangan ganjil atau genap
+# ─────────────────────────────────────────────────
+def soal_4(conn: sqlite3.Connection) -> None:
+    print("\n" + "=" * 50)
+    print("  SOAL 4 – Hapus Bilangan Ganjil dari Tabel")
+    print("=" * 50)
+    cursor = conn.cursor()
+    # ── Pilihan: hapus GANJIL atau GENAP ──────────
+    # Ubah nilai di bawah untuk menghapus "genap"
+    yang_dihapus = "ganjil"   # pilihan: "ganjil" | "genap"
+    if yang_dihapus == "ganjil":
+        # Hapus baris yang nilai angkanya GANJIL
+        cursor.execute("""
+DELETE FROM angka_tabel
+
+             WHERE CAST(angka AS INTEGER) % 2 != 0
+        """)
+    else:
+        # Hapus baris yang nilai angkanya GENAP
+        cursor.execute("""
+            DELETE FROM angka_tabel
+            WHERE CAST(angka AS INTEGER) % 2 = 0
+        """)
+    jumlah_terhapus = cursor.rowcount
+    conn.commit()
+    print(f"\n  Menghapus bilangan {yang_dihapus.upper()}...")
+    print(f"  {jumlah_terhapus} baris berhasil dihapus.\n")
+    # Tampilkan sisa data
+    cursor.execute("""
+        SELECT id, CAST(angka AS INTEGER) AS angka
+        FROM angka_tabel
+        ORDER BY CAST(angka AS INTEGER) ASC
+    """)
+    sisa = cursor.fetchall()
+    print(f"  Tabel setelah penghapusan bilangan {yang_dihapus}:")
+    print_table(sisa, ["id", "angka"])
+# ─────────────────────────────────────────────────
+# MAIN
+# ─────────────────────────────────────────────────
+def main() -> None:
+    # Gunakan basis data di memori (in-memory) agar tidak perlu file eksternal
+    conn = sqlite3.connect(":memory:")
+    try:
+        setup_database(conn)
+soal_1(conn)
+soal_2(conn)
+soal_3(conn)
+soal_4(conn)
+# Tampilkan data awal
+# Update teks → angka
+# Sort + ganjil/genap
+# Hapus bilangan ganjil
+    print("\n  [OK] Semua soal selesai dijalankan.\n")
+except sqlite3.Error as db_err:
+    # Debugging: tangkap error basis data
+    print(f"\n  [ERROR DATABASE] {db_err}")
+
+      except Exception as err:
+        # Debugging: tangkap error umum
+        print(f"\n  [ERROR UMUM] {err}")
+    finally:
+        conn.close()
+if __name__ == "__main__":
+    main()
